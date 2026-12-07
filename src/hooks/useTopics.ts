@@ -6,7 +6,7 @@ import { Topic } from '../lib/types.ts';
 export function useTopics() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const userId = user?.id || '';
+  const userId = user?.id || 'guest';
 
   const queryKey = ['topics', userId];
 

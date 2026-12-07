@@ -36,6 +36,7 @@ export const LearnView: React.FC = () => {
     notes,
     cards,
     dueCards,
+    quizQuestions,
     createNote,
     generateNoteWithAI,
     isGeneratingNote,
@@ -65,18 +66,23 @@ export const LearnView: React.FC = () => {
   const [selectedOptionIndex, setSelectedOptionIndex] = useState<number | null>(null);
   const [quizFeedback, setQuizFeedback] = useState<string | null>(null);
   const [processingNoteId, setProcessingNoteId] = useState<string | null>(null);
+  const [learnStatusMsg, setLearnStatusMsg] = useState<string | null>(null);
+  const [learnErrorMsg, setLearnErrorMsg] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Spaced Repetition Due Cards Selection
+  // Spaced Repetition Due Cards Selection (newest cards first when practicing all)
+  const orderedCards = [...cards].reverse();
+  const orderedDueCards = [...dueCards].reverse();
   const activeDeck = practiceAllMode
-    ? (cards.length > 0 ? cards : SAMPLE_FALLBACK_CARDS)
-    : (dueCards.length > 0 ? dueCards : cards.length > 0 ? cards : SAMPLE_FALLBACK_CARDS);
+    ? (orderedCards.length > 0 ? orderedCards : SAMPLE_FALLBACK_CARDS)
+    : (orderedDueCards.length > 0 ? orderedDueCards : orderedCards.length > 0 ? orderedCards : SAMPLE_FALLBACK_CARDS);
 
   const currentCard = activeDeck[activeCardIndex % activeDeck.length];
   const dueCount = dueCards.length;
 
-  const displayQuiz = SAMPLE_FALLBACK_QUIZ;
+  const orderedQuiz = [...quizQuestions].reverse();
+  const displayQuiz = orderedQuiz.length > 0 ? orderedQuiz : SAMPLE_FALLBACK_QUIZ;
   const currentQuiz = displayQuiz[activeQuizIndex % displayQuiz.length];
 
   const handleSaveNote = async () => {
@@ -128,8 +134,13 @@ export const LearnView: React.FC = () => {
 
   const handleSummarize = async (noteId: string) => {
     setProcessingNoteId(noteId);
+    setLearnErrorMsg(null);
+    setLearnStatusMsg(null);
     try {
       await summarizeNote(noteId);
+      setLearnStatusMsg('Summary generated.');
+    } catch (err) {
+      setLearnErrorMsg(err instanceof Error ? err.message : 'Failed to summarize note.');
     } finally {
       setProcessingNoteId(null);
     }
@@ -137,10 +148,15 @@ export const LearnView: React.FC = () => {
 
   const handleMakeCards = async (noteId: string) => {
     setProcessingNoteId(noteId);
+    setLearnErrorMsg(null);
+    setLearnStatusMsg(null);
     try {
-      await generateCards(noteId);
+      const created = await generateCards(noteId);
       setActiveCardIndex(0);
       setIsFlipped(false);
+      setLearnStatusMsg(`Generated ${created.length} flashcard${created.length === 1 ? '' : 's'} below.`);
+    } catch (err) {
+      setLearnErrorMsg(err instanceof Error ? err.message : 'Failed to generate flashcards.');
     } finally {
       setProcessingNoteId(null);
     }
@@ -148,11 +164,16 @@ export const LearnView: React.FC = () => {
 
   const handleMakeQuiz = async (noteId: string) => {
     setProcessingNoteId(noteId);
+    setLearnErrorMsg(null);
+    setLearnStatusMsg(null);
     try {
-      await generateQuiz(noteId);
+      const created = await generateQuiz(noteId);
       setActiveQuizIndex(0);
       setSelectedOptionIndex(null);
       setQuizFeedback(null);
+      setLearnStatusMsg(`Generated ${created.length} quiz question${created.length === 1 ? '' : 's'} below.`);
+    } catch (err) {
+      setLearnErrorMsg(err instanceof Error ? err.message : 'Failed to generate quiz.');
     } finally {
       setProcessingNoteId(null);
     }
@@ -367,6 +388,16 @@ export const LearnView: React.FC = () => {
           <p className="mute sm" style={{ marginTop: '10px' }}>
             Text and Markdown files up to 5 MB supported. Maximum 50,000 characters per note.
           </p>
+          {learnErrorMsg && (
+            <div style={{ marginTop: '10px', color: '#dc2626', fontSize: '13px' }}>
+              {learnErrorMsg}
+            </div>
+          )}
+          {learnStatusMsg && (
+            <div style={{ marginTop: '10px', color: 'var(--ac)', fontSize: '13px' }}>
+              {learnStatusMsg}
+            </div>
+          )}
         </div>
 
         {notes.map((n) => (
@@ -480,6 +511,15 @@ export const LearnView: React.FC = () => {
           </div>
 
           <div className="ctr" style={{ marginTop: 0 }}>
+            <button
+              className="tx sm"
+              onClick={() => {
+                setIsFlipped(false);
+                setActiveCardIndex((prev) => (prev - 1 + activeDeck.length) % activeDeck.length);
+              }}
+            >
+              Prev
+            </button>
             <span className="mute" style={{ alignSelf: 'center' }}>
               See again in
             </span>
@@ -493,6 +533,15 @@ export const LearnView: React.FC = () => {
                 {days}d
               </button>
             ))}
+            <button
+              className="tx sm"
+              onClick={() => {
+                setIsFlipped(false);
+                setActiveCardIndex((prev) => (prev + 1) % activeDeck.length);
+              }}
+            >
+              Next
+            </button>
           </div>
         </div>
       ) : (

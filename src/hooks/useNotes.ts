@@ -5,7 +5,7 @@ import { useAuth } from './useAuth.ts';
 export function useNotes() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const userId = user?.id || '';
+  const userId = user?.id || 'guest';
 
   const notesQueryKey = ['notes', userId];
   const cardsQueryKey = ['flashcards', userId];
